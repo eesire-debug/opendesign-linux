@@ -1,3 +1,3 @@
-# build artifacts / large binaries — attached to the GitHub Release instead
+# large binaries — attached to the GitHub Release instead of committed
 OpenDesign-Linux-*.AppImage
-SHA256SUMS.txt
+OpenDesign-Linux-*.deb

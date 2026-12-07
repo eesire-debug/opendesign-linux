@@ -1,4 +1,4 @@
-# Third-party notices — OpenDesign Linux unofficical build (v0.27.2)
+# Third-party notices — OpenDesign Linux unofficial build (v0.27.3)
 
 This artifact is a repackaging of the upstream Open Design payload plus a
 bundled Node.js runtime, an Electron/Chromium runtime, and the npm dependency
@@ -16,9 +16,9 @@ Generated 2026-11-26. Verify against the artifact you actually ship.
 | §  | Obligation | How it is satisfied |
 |---|------------|---------------------|
 | 4(a) | Give recipients a copy of the License | `LICENSE` (Apache-2.0 full text) is at the AppDir root and also at `usr/share/doc/opendesign/LICENSE-APACHE-2.0.txt`; every AppImage unpacks the AppDir, so the text travels with the binary. |
-| 4(b) | Modified files carry prominent "I changed this" notices | Both patched files open with a `MODIFIED FILE — OpenDesign Linux unofficial build` block comment, and each individual change site is additionally marked `[MODIFIED — OpenDesign Linux build]`. See `patches/`. |
+| 4(b) | Modified files carry prominent "I changed this" notices | Every modified file opens with a `MODIFIED FILE — OpenDesign Linux unofficial build` block comment, and each individual change site is additionally marked `[MODIFIED — OpenDesign Linux build]`. See `patches/`. |
 | 4(c) | Retain copyright / attribution notices | Upstream's per-package notices are untouched; the payload ships them verbatim. |
-| 4(d) | NOTICE file, if upstream ships one | Upstream `open-design-v0.27.2` has **no** `NOTICE` file (verified: no `NOTICE*` in the repo outside `node_modules`), so this clause does not apply. |
+| 4(d) | NOTICE file, if upstream ships one | Upstream `open-design-v0.27.3` has **no** `NOTICE` file (verified: no `NOTICE*` in the repo outside `node_modules`), so this clause does not apply. |
 | 5   | Contributions under same terms unless stated otherwise | N/A — this is a distribution, not an upstream contribution. |
 | 6   | **No trademark grant** | The artifact is named `OpenDesign-Linux-<ver>-clean`, the desktop entry reads `OpenDesign Linux (unofficial build)`, and the README states it is not affiliated with or endorsed by upstream. "Open Design" is used only to describe the origin of the work, as §6 permits. |
 

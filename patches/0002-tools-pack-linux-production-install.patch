@@ -1,24 +1,96 @@
-diff --git a/tools/pack/src/linux.ts b/tools/pack/src/linux.ts
-index e9342ce..b2fbe52 100644
---- a/tools/pack/src/linux.ts
-+++ b/tools/pack/src/linux.ts
-@@ -1,3 +1,13 @@
+diff --git a/tools/pack/src/config/index.ts b/tools/pack/src/config/index.ts
+index 6517023..f1eabb7 100644
+--- a/tools/pack/src/config/index.ts
++++ b/tools/pack/src/config/index.ts
+@@ -1,3 +1,10 @@
 +/*
 + * MODIFIED FILE — OpenDesign Linux unofficial build.
-+ * Modified relative to upstream tag open-design-v0.27.2 (commit d9691d7).
-+ * Three changes, each marked inline with `[MODIFIED — OpenDesign Linux build]`:
++ * Modified relative to upstream tag open-design-v0.27.3 (commit 2fadcd5):
++ * adds "deb" to ToolPackBuildOutput and to the accepted linux `--to` targets.
++ * See release/patches/0002-*.patch. Licensed under Apache-2.0 (see LICENSE).
++ */
++
+ import { existsSync } from "node:fs";
+ import { createRequire } from "node:module";
+ import { join, resolve } from "node:path";
+@@ -36,7 +43,7 @@ function resolveToolPackRoot(startDir: string): string {
+ export const WORKSPACE_ROOT = resolve(resolveToolPackRoot(__dirname), "../..");
+ 
+ export type ToolPackPlatform = "mac" | "win" | "linux";
+-export type ToolPackBuildOutput = "all" | "app" | "appimage" | "dir" | "dmg" | "nsis" | "zip";
++export type ToolPackBuildOutput = "all" | "app" | "appimage" | "deb" | "dir" | "dmg" | "nsis" | "zip";
+ export type ToolPackMacCompression = "store" | "normal" | "maximum";
+ export type ToolPackWebOutputMode = "server" | "standalone";
+ export type ToolPackAmrProfile = "prod" | "test" | "feature-test" | "local";
+@@ -179,7 +186,7 @@ function resolveToolPackBuildOutput(platform: ToolPackPlatform, value: string |
+   if (value == null || value.length === 0) return platform === "win" ? "nsis" : "all";
+   if (platform === "mac" && (value === "all" || value === "app" || value === "dmg" || value === "zip")) return value;
+   if (platform === "win" && (value === "all" || value === "dir" || value === "nsis" || value === "zip")) return value;
+-  if (platform === "linux" && (value === "all" || value === "appimage" || value === "dir")) return value;
++  if (platform === "linux" && (value === "all" || value === "appimage" || value === "deb" || value === "dir")) return value;
+   throw new Error(`unsupported ${platform} --to target: ${value}`);
+ }
+ 
+diff --git a/tools/pack/src/index.ts b/tools/pack/src/index.ts
+index d79c7f7..d35cced 100644
+--- a/tools/pack/src/index.ts
++++ b/tools/pack/src/index.ts
+@@ -1,3 +1,10 @@
++/*
++ * MODIFIED FILE — OpenDesign Linux unofficial build.
++ * Modified relative to upstream tag open-design-v0.27.3 (commit 2fadcd5):
++ * updates the linux `--to` help text to include the new deb target.
++ * See release/patches/0002-*.patch. Licensed under Apache-2.0 (see LICENSE).
++ */
++
+ import { cac } from "cac";
+ import type { CAC } from "cac";
+ 
+@@ -80,7 +87,7 @@ function addSharedOptions(command: CacCommand) {
+ // config.ts. Keep these in sync: the resolver throws on any value not listed
+ // here for the given platform.
+ const TO_HELP_BY_PLATFORM: Record<ToolPackPlatform, string> = {
+-  linux: "build target: all|appimage|dir (default: all)",
++  linux: "build target: all|appimage|deb|dir (default: all = AppImage + deb)",
+   mac: "build target: all|app|dmg|zip (default: all)",
+   win: "build target: all|dir|nsis|zip (default: nsis). `zip` produces a portable zip from the unpacked build; `all` produces dir+nsis+zip.",
+ };
+diff --git a/tools/pack/src/linux.ts b/tools/pack/src/linux.ts
+index e9342ce..e092a95 100644
+--- a/tools/pack/src/linux.ts
++++ b/tools/pack/src/linux.ts
+@@ -1,3 +1,22 @@
++/*
++ * MODIFIED FILE — OpenDesign Linux unofficial build.
++ * Modified relative to upstream tag open-design-v0.27.3 (commit 2fadcd5).
++ * Changes (each marked inline with `[MODIFIED — OpenDesign Linux build]` where
++ * the change is not self-evident):
 + *   1. runProductionInstall() injects ONNXRUNTIME_NODE_INSTALL_CUDA=skip;
 + *   2. the assembled app's package.json gains `overrides` / `pnpm.overrides`;
-+ *   3. the assembled app's package.json declares `packageManager: npm@…`.
++ *   3. the assembled app's package.json declares `packageManager: npm@…`;
++ *   4. `--to deb` target; `--to all` now builds AppImage + deb;
++ *   5. space-free `executableName` (opendesign) so the deb's dpkg alternative is
++ *      valid (dpkg rejects names with spaces), and the AppImage AppRun BIN and
++ *      the AppImage process matcher follow the same on-disk name;
++ *   6. deb `Depends:` for Electron runtime libs (libasound2 versioned to dodge
++ *      the liboss4-salsa-asound2 shim, libgbm1, libdrm2, libxkbcommon0, libnspr4);
++ *   7. the AppImage AppRun passes `--no-sandbox`;
++ *   8. strip the UNLICENSED Vela payload and a leaked @ffmpeg-installer `.env`.
 + * See release/patches/0002-*.patch. Licensed under Apache-2.0 (see LICENSE).
 + */
 +
  import { execFile, spawn } from "node:child_process";
  import { access, chmod, cp, mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
  import { homedir } from "node:os";
-@@ -42,6 +52,10 @@ const execFileAsync = promisify(execFile);
+@@ -41,7 +60,16 @@ import { runWorkspaceBuild } from "./workspace-build.js";
+ const execFileAsync = promisify(execFile);
  
  const PRODUCT_NAME = "Open Design";
++// Filesystem/install name of the executable. Must be space-free: the deb
++// registers a dpkg alternative keyed on this and update-alternatives rejects
++// names containing spaces. The user-facing label stays productName /
++// DESKTOP_DISPLAY_NAME; this is only the on-disk binary / /usr/bin link name.
++const EXECUTABLE_NAME = "opendesign";
  const APP_IMAGE_PRODUCT_NAME = "Open-Design";
 +// Desktop-entry display name. Apache-2.0 §6 grants no trademark rights, so the
 +// launcher entry does not present itself as the official "Open Design" product;
@@ -27,7 +99,37 @@ index e9342ce..b2fbe52 100644
  const DESKTOP_LOG_ECHO_ENV = "OD_DESKTOP_LOG_ECHO";
  // The containerized build sets this to the standalone pnpm binary fetched by
  // buildDockerArgs; runProductionInstall reads it to avoid invoking `npm` inside
-@@ -460,7 +474,14 @@ async function runProductionInstall(appRoot: string): Promise<void> {
+@@ -302,7 +330,7 @@ export LD_LIBRARY_PATH="\${APPDIR}/usr/lib:\${LD_LIBRARY_PATH}"
+ export XDG_DATA_DIRS="\${APPDIR}"/usr/share/:"\${XDG_DATA_DIRS}":/usr/share/gnome/:/usr/local/share/:/usr/share/
+ export GSETTINGS_SCHEMA_DIR="\${APPDIR}/usr/share/glib-2.0/schemas:\${GSETTINGS_SCHEMA_DIR}"
+ 
+-BIN="$APPDIR/${PRODUCT_NAME}"
++BIN="$APPDIR/${EXECUTABLE_NAME}"
+ 
+ if [ -z "$APPIMAGE_EXIT_AFTER_INSTALL" ] ; then
+   trap atexit EXIT
+@@ -315,9 +343,9 @@ atexit()
+   if [ $isEulaAccepted == 1 ] ; then
+     unset ELECTRON_RUN_AS_NODE
+     if [ $NUMBER_OF_ARGS -eq 0 ] ; then
+-      exec "$BIN"
++      exec "$BIN" --no-sandbox
+     else
+-      exec "$BIN" "\${args[@]}"
++      exec "$BIN" --no-sandbox "\${args[@]}"
+     fi
+   fi
+ }
+@@ -355,7 +383,7 @@ export function matchesAppImageProcess(
+   // Direct AppRun launches do not know the installed .AppImage path. Our AppRun
+   // fallback sets $APPIMAGE to the sibling AppRun before execing Electron.
+   return (
+-    posix.basename(snapshot.executable) === PRODUCT_NAME &&
++    posix.basename(snapshot.executable) === EXECUTABLE_NAME &&
+     snapshot.env.APPIMAGE === posix.join(posix.dirname(snapshot.executable), "AppRun")
+   );
+ }
+@@ -460,7 +488,14 @@ async function runProductionInstall(appRoot: string): Promise<void> {
    const { command, args } = resolveProductionInstallCommand(process.env);
    await execFileAsync(command, args, {
      cwd: appRoot,
@@ -43,7 +145,7 @@ index e9342ce..b2fbe52 100644
    });
  }
  
-@@ -515,6 +536,13 @@ async function copyResourceTree(config: ToolPackConfig, paths: LinuxPaths): Prom
+@@ -515,6 +550,13 @@ async function copyResourceTree(config: ToolPackConfig, paths: LinuxPaths): Prom
      requireBundled: config.requireVelaCli,
      resourceRoot: paths.resourceRoot,
    });
@@ -57,7 +159,7 @@ index e9342ce..b2fbe52 100644
  }
  
  // --- Step 4: writeAssembledApp helper ---
-@@ -536,6 +564,16 @@ async function writeAssembledApp(
+@@ -536,6 +578,16 @@ async function writeAssembledApp(
      dependencies[tarball.packageName] = `file:${join(paths.tarballsRoot, tarball.fileName)}`;
    }
  
@@ -74,7 +176,7 @@ index e9342ce..b2fbe52 100644
    const version = await readPackagedVersion(config);
    const packageVersion = electronBuilderVersionForAppVersion(version);
    const packageJson = {
-@@ -543,7 +581,18 @@ async function writeAssembledApp(
+@@ -543,7 +595,18 @@ async function writeAssembledApp(
      version: packageVersion,
      private: true,
      main: "main.cjs",
@@ -93,7 +195,46 @@ index e9342ce..b2fbe52 100644
      description: "Local-first design product: detects your installed code-agent CLI, runs design skills + design systems, streams artifacts into a sandboxed preview.",
      author: "Open Design Team",
      repository: {
-@@ -630,7 +679,18 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
+@@ -585,14 +648,18 @@ async function writeLinuxAppImageAppRun(paths: LinuxPaths): Promise<void> {
+ // --- Step 5: writeLinuxBuilderConfig helper ---
+ 
+ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths): Promise<void> {
+-  const target = config.to === "dir" ? ["dir"] : ["AppImage"];
++  const target =
++    config.to === "dir" ? ["dir"]
++    : config.to === "deb" ? ["deb"]
++    : config.to === "appimage" ? ["AppImage"]
++    : ["AppImage", "deb"]; // "all"
+   const namespaceToken = sanitizeNamespace(config.namespace);
+   const packagedVersion = await readPackagedVersion(config);
+   const packageVersion = electronBuilderVersionForAppVersion(packagedVersion);
+ 
+   const builderConfig: Record<string, unknown> = {
+     appId: "io.open-design.desktop",
+-    artifactName: `${PRODUCT_NAME}-${namespaceToken}.\${ext}`,
++    artifactName: `${EXECUTABLE_NAME}-${namespaceToken}.\${ext}`,
+     asar: false,
+     buildDependenciesFromSource: false,
+     compression: "maximum",
+@@ -605,7 +672,7 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
+     // See tools/pack/src/win/builder.ts: rely on electron-builder's own
+     // Electron download rather than node_modules' dist, which pnpm does not
+     // reliably materialize on CI runners.
+-    executableName: PRODUCT_NAME,
++    executableName: EXECUTABLE_NAME,
+     extraMetadata: {
+       main: "./main.cjs",
+       name: "open-design-packaged-app",
+@@ -620,7 +687,7 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
+       // process.resourcesPath by the desktop main at runtime).
+       domToPptxBundleResource(config),
+     ],
+-    ...(config.to === "dir"
++    ...(config.to === "dir" || config.to === "deb"
+       ? {}
+       : {
+           extraFiles: [
+@@ -630,7 +697,18 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
              },
            ],
          }),
@@ -113,7 +254,53 @@ index e9342ce..b2fbe52 100644
      icon: linuxResources.icon,
      linux: {
        target,
-@@ -647,7 +707,7 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
+@@ -639,6 +717,45 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
+       synopsis: "Open Design",
+       maintainer: "Open Design Contributors",
+     },
++    deb: {
++      // Use electron-builder's default postinst. It is user-namespace aware: on
++      // Ubuntu 22.04+/24.04 (unprivileged userns enabled) it leaves chrome-sandbox
++      // non-setuid (0755) and Chromium sandboxes via userns — no --no-sandbox flag
++      // and no forced SUID — falling back to 4755 only where userns is unavailable.
++      // It also wires the /usr/bin symlink, desktop/mime DB refresh, and AppArmor.
++      //
++      // Explicit Depends: electron-builder's built-in default omits Electron's
++      // direct runtime libs (ALSA audio, GBM/EGL, xkbcommon, drm) that neither
++      // libgtk-3-0 nor libnss3 pull transitively, so a bare Ubuntu would crash on
++      // libasound.so.2 at first launch. Names use the pre-t64 spellings, which
++      // resolve on Ubuntu 24.04 via the t64 packages' `Provides:` compat and on
++      // older releases directly.
++      depends: [
++        // Versioned so apt must pick the real ALSA (libasound2t64 on 24.04,
++        // libasound2 on 22.04) via its versioned `Provides: libasound2 (= …)`.
++        // A bare `libasound2` can be hijacked by the universe `liboss4-salsa-asound2`
++        // OSS shim, whose unversioned `Provides: libasound2` ships a stub .so
++        // missing snd_device_name_get_hint (ALSA_0.9) → Electron crashes at load.
++        "libasound2 (>= 1.2.0)",
++        "libgbm1",
++        "libdrm2",
++        "libxkbcommon0",
++        "libnspr4",
++        "libnss3",
++        "libgtk-3-0",
++        "libnotify4",
++        "libxss1",
++        "libxtst6",
++        "libatspi2.0-0",
++        "libuuid1",
++        "libsecret-1-0",
++        "xdg-utils",
++      ],
++      maintainer: "OpenDesign Linux (unofficial build) <noreply@localhost>",
++      description:
++        "Unofficial Linux build of Open Design, an open-source desktop design tool. " +
++        "Not affiliated with, sponsored, or endorsed by the upstream project.",
++    },
+     // Keep the AppImage launch fallback explicit. Our top-level AppRun wrapper
+     // clears ELECTRON_RUN_AS_NODE before these Chromium flags reach Electron,
+     // including for AppImageLauncher-generated desktop entries.
+@@ -647,7 +764,7 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
      },
      nodeGypRebuild: false,
      npmRebuild: false,
@@ -122,7 +309,7 @@ index e9342ce..b2fbe52 100644
    };
  
    await mkdir(dirname(paths.appBuilderConfigPath), { recursive: true });
-@@ -656,6 +716,13 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
+@@ -656,6 +773,13 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
  
  // --- Step 6: runElectronBuilderLinux + findBuiltAppImage helpers ---
  
@@ -136,3 +323,51 @@ index e9342ce..b2fbe52 100644
  async function runElectronBuilderLinux(config: ToolPackConfig, paths: LinuxPaths): Promise<void> {
    await rm(paths.appBuilderOutputRoot, { force: true, recursive: true });
    const args = [
+@@ -685,6 +809,22 @@ async function findBuiltAppImage(paths: LinuxPaths): Promise<string | null> {
+   return appImage ? join(paths.appBuilderOutputRoot, appImage) : null;
+ }
+ 
++// Resolve the built artifact for the requested target. "all" and "appimage"
++// report the AppImage (the `install`/`start` lifecycle drives it via AppRun);
++// "deb" reports the .deb. The other artifact, if produced, stays in the builder
++// output root for the release step to pick up.
++async function findBuiltArtifact(
++  paths: LinuxPaths,
++  to: ToolPackConfig["to"],
++): Promise<string | null> {
++  if (to === "dir") return null;
++  const suffix = to === "deb" ? ".deb" : ".AppImage";
++  if (!(await pathExists(paths.appBuilderOutputRoot))) return null;
++  const entries = await readdir(paths.appBuilderOutputRoot);
++  const hit = entries.find((entry) => entry.endsWith(suffix));
++  return hit ? join(paths.appBuilderOutputRoot, hit) : null;
++}
++
+ // --- Step 7: packLinux orchestrator + result type + stub for runBuildInContainer ---
+ 
+ export type LinuxPackResult = {
+@@ -700,7 +840,7 @@ export async function packLinux(config: ToolPackConfig): Promise<LinuxPackResult
+   if (config.containerized) {
+     await runBuildInContainer(config);
+     const paths = resolveLinuxPaths(config);
+-    const appImagePath = config.to === "dir" ? null : await findBuiltAppImage(paths);
++    const appImagePath = await findBuiltArtifact(paths, config.to);
+     return {
+       appImagePath,
+       outputRoot: paths.appBuilderOutputRoot,
+@@ -720,13 +860,13 @@ export async function packLinux(config: ToolPackConfig): Promise<LinuxPackResult
+   await copyResourceTree(config, paths);
+   const tarballs = await collectWorkspaceTarballs(config, paths);
+   await writeAssembledApp(config, paths, tarballs);
+-  if (config.to !== "dir") {
++  if (config.to === "appimage" || config.to === "all") {
+     await writeLinuxAppImageAppRun(paths);
+   }
+   await writeLinuxBuilderConfig(config, paths);
+   await runElectronBuilderLinux(config, paths);
+ 
+-  const appImagePath = config.to === "dir" ? null : await findBuiltAppImage(paths);
++  const appImagePath = await findBuiltArtifact(paths, config.to);
+   return {
+     appImagePath,
+     outputRoot: paths.appBuilderOutputRoot,

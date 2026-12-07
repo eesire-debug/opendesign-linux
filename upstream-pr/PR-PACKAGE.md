@@ -1,6 +1,6 @@
 # PR 提交包 — OpenDesign Linux 通道
 
-给上游提两个独立 PR。每个都基于 tag `open-design-v0.27.2`（commit `d9691d7`），
+给上游提两个独立 PR。每个都基于 tag `open-design-v0.27.3`（commit `2fadcd5`），
 改动最小、互不依赖、可单独评审合并。
 
 **重要：`upstream-pr/*.patch` 是干净版（不含 `MODIFIED FILE` 标注和
@@ -231,7 +231,7 @@ On Ubuntu (glibc 2.34, Wayland) and in the containerized build:
 - Launched from FUSE: desktop, web and daemon sidecars each report
   `ready: true` over IPC; all three survive well past the 90 s bootstrap
   deadline.
-- `GET /api/health` → `{"ok":true,"version":"0.27.2"}`; `GET /` → 200.
+- `GET /api/health` → `{"ok":true,"version":"0.27.3"}`; `GET /` → 200.
 - Main window reaches `dom-ready` / `did-finish-load` / `loadURL success` on
   `od://app/onboarding`.
 - 478 bundled plugins register; `/api/agents` detects host CLIs normally.
@@ -270,7 +270,7 @@ cd od-pr
 git remote add fork git@github.com:<your-handle>/open-design.git
 
 # ---- PR 1 ----
-git checkout -b fix/web-cms-host-release-guard open-design-v0.27.2
+git checkout -b fix/web-cms-host-release-guard open-design-v0.27.3
 git apply /path/to/upstream-pr/0001-fix-web-cms-host-release-guard.patch
 git commit -am "fix(web): guard CMS host release on a workspace-only input"
 git push -u fork fix/web-cms-host-release-guard
