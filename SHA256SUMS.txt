@@ -1,2 +1,1 @@
 3c3b6ee91788c0469659ce97b78ffa4fe12a1da1358b1758cb3a2bdd8cc3baa3  OpenDesign-Linux-0.27.3-clean.deb
-e408d171f878a69950905b2ceaf7bd63fd63be13074313638481ac4102ade2b5  OpenDesign-Linux-0.27.3-clean.AppImage

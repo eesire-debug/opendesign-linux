@@ -33,7 +33,10 @@ Verified against `OpenDesign-Linux-0.27.3-clean.deb`
       constraint, `libasound2t64 1.2.11` is installed and the symbol resolves, and
       the launch no longer hits the `undefined symbol` error.
 
-## Artifact — AppImage (secondary)
+## AppImage — built in-lane but **not published** (self-build only)
+
+Only the `.deb` is attached to the release (size). The `.deb`'s `--to all`/`--to
+appimage` lane still works; these were checked when the AppImage was last built:
 
 - [x] `AppRun` passes `--no-sandbox` (an AppImage unpacks to a user-owned
       `/tmp/.mount_*/` where `chrome-sandbox` can never be root:4755).
@@ -87,7 +90,8 @@ Verified against `OpenDesign-Linux-0.27.3-clean.deb`
       the tag, so provenance is one click away.
 - [x] Say plainly that upstream ships macOS/Windows only and does not support
       Linux, so nobody files Linux bugs upstream against your build.
-- [x] Attach the `.deb` + `.AppImage` + `SHA256SUMS.txt` to the GitHub Release
-      (do not commit the ~500 MB binaries to the repo tree).
+- [x] Attach the `.deb` + `SHA256SUMS.txt` to the GitHub Release (do not commit
+      the ~500 MB binary to the repo tree; the AppImage is intentionally not
+      published to save space — self-build it from the same patched source).
 - [ ] If you host a repo: the repo's own `LICENSE` is Apache-2.0 and its README
       repeats the unofficial disclaimer on the first screen.

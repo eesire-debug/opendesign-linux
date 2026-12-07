@@ -12,12 +12,14 @@ release artifacts for macOS and Windows only.
 
 | File | Use it when |
 |---|---|
-| `OpenDesign-Linux-0.27.3-clean.deb` | **Recommended.** Install with your package manager. Sandboxed, launcher entry, and it just runs — no FUSE, no `--no-sandbox`. |
-| `OpenDesign-Linux-0.27.3-clean.AppImage` | Portable single-file build, no install. Sandboxing is already handled (see [Running](#running)). |
-| `SHA256SUMS.txt` | Checksums for both files. |
+| `OpenDesign-Linux-0.27.3-clean.deb` | **This is the one.** Install with your package manager. Sandboxed, launcher entry, and it just runs — no FUSE, no `--no-sandbox`. |
+| `SHA256SUMS.txt` | Checksum for the `.deb`. |
 
-The `.deb` is the better everyday choice. The AppImage is kept for people who
-prefer a no-install single file.
+Only the `.deb` is published, to keep the release light — and it is the better
+everyday choice anyway. Want a portable, no-install single file instead? The same
+patched source also builds an AppImage; see
+[Building it yourself](#building-it-yourself) (its `AppRun` already passes
+`--no-sandbox` for you).
 
 ## ⚠️ Trademark / naming notice
 
@@ -59,27 +61,20 @@ Then launch it from your applications menu, or run `opendesign` in a terminal.
   AppImage/SquashFS mount and no `libfuse2` requirement. This is the main reason
   the `.deb` avoids the "fuse / environment problems" the AppImage can hit.
 
-## <a name="running"></a>Running the AppImage
+## Running
 
-```bash
-chmod +x OpenDesign-Linux-0.27.3-clean.AppImage
-./OpenDesign-Linux-0.27.3-clean.AppImage
-```
+Launch it from your applications menu, or run `opendesign` in a terminal.
 
-**`--no-sandbox` is already built in** for the AppImage. An AppImage unpacks to a
-per-launch `/tmp/.mount_*/` directory owned by your user, so its `chrome-sandbox`
-helper is never the root-owned mode-4755 file Chromium wants, and the launch would
-otherwise abort with `The SUID sandbox helper binary was found, but is not
-configured correctly … aborting now`. This build's `AppRun` passes `--no-sandbox`
-automatically, so you do not have to type it.
+<details>
+<summary>Want a portable AppImage instead? (self-build; not published)</summary>
 
-If FUSE is unavailable (some containers/WSL), the AppImage can't mount. Use the
-`.deb` instead, or extract and run manually:
-
-```bash
-./OpenDesign-Linux-0.27.3-clean.AppImage --appimage-extract
-cd squashfs-root && ./AppRun
-```
+Only the `.deb` is published. The same patched source also emits an AppImage
+(`tools-pack linux build --to appimage`). An AppImage unpacks to a user-owned
+`/tmp/.mount_*/` directory, so it needs FUSE (`libfuse2` on Ubuntu 24.04) and its
+`chrome-sandbox` can never be the root-owned mode-4755 helper — which is exactly
+why this build's `AppRun` passes `--no-sandbox` automatically, and why the `.deb`
+(recommended above) sidesteps both problems entirely.
+</details>
 
 Data, logs and runtime state live in
 `~/.config/Open Design/namespaces/release-stable-linux/{data,logs,runtime}/`.
@@ -96,7 +91,7 @@ on Ubuntu 20.04 (glibc 2.31).
 
 ## What this build changes
 
-Three source files are patched relative to upstream `open-design-v0.27.3`. Each
+Four source files are patched relative to upstream `open-design-v0.27.3`. Each
 modified file carries a prominent "MODIFIED FILE" header comment as required by
 Apache-2.0 §4(b).
 

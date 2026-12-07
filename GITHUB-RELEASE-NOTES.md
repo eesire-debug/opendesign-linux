@@ -11,11 +11,14 @@ macOS/Windows.
 > **glibc ≥ 2.34.** Works on Ubuntu 22.04+, Debian 12+, Fedora 36+. Does **not**
 > run on Ubuntu 20.04 (glibc 2.31).
 
-**This release adds a `.deb`.** Install the `.deb` and the two things people hit
+**This release ships as a `.deb`.** Install it and the two things people hit
 before — *"it wants FUSE"* and *"I have to pass `--no-sandbox` every time"* —
 go away: a normal package install has no SquashFS/FUSE mount, and it sets up the
-Chromium sandbox correctly so no flag is needed. The AppImage is still here for
-portable use and now handles `--no-sandbox` for you automatically.
+Chromium sandbox correctly so no flag is needed.
+
+> Only the `.deb` is published here, to keep the release light. If you want a
+> portable, no-install AppImage instead, the same patched source builds one too —
+> see *Building it yourself* (its `AppRun` passes `--no-sandbox` for you).
 
 ---
 
@@ -24,10 +27,9 @@ portable use and now handles `--no-sandbox` for you automatically.
 | File | Size | SHA-256 |
 |---|---|---|
 | `OpenDesign-Linux-0.27.3-clean.deb` | 496 MB (520,026,500 B) | `3c3b6ee91788c0469659ce97b78ffa4fe12a1da1358b1758cb3a2bdd8cc3baa3` |
-| `OpenDesign-Linux-0.27.3-clean.AppImage` | 500 MB (524,141,344 B) | `e408d171f878a69950905b2ceaf7bd63fd63be13074313638481ac4102ade2b5` |
 
-> The size / SHA-256 fields above are finalized in `SHA256SUMS.txt` shipped with
-> this release. Run `sha256sum -c SHA256SUMS.txt` to verify.
+> `SHA256SUMS.txt` (attached) carries the same checksum. Run
+> `sha256sum -c SHA256SUMS.txt` next to the downloaded `.deb` to verify.
 
 ### Install the `.deb` (recommended)
 
@@ -48,25 +50,16 @@ that:
 
 Launch from your applications menu, or run `opendesign`.
 
-### Or run the AppImage
+### Why only the `.deb`?
 
-```bash
-chmod +x OpenDesign-Linux-0.27.3-clean.AppImage
-./OpenDesign-Linux-0.27.3-clean.AppImage
-```
-
-**`--no-sandbox` is already built in.** An AppImage unpacks to a per-launch
-`/tmp/.mount_*/` dir owned by you, so its `chrome-sandbox` is never the root-owned
-mode-4755 file Chromium wants and the launch would abort with
-`The SUID sandbox helper binary was found, but is not configured correctly …`.
-This build's `AppRun` passes `--no-sandbox` automatically, so you don't type it.
-
-If FUSE is unavailable (some containers/WSL), prefer the `.deb`, or extract once:
-
-```bash
-./OpenDesign-Linux-0.27.3-clean.AppImage --appimage-extract
-cd squashfs-root && ./AppRun
-```
+An AppImage unpacks to a per-launch `/tmp/.mount_*/` directory owned by you, so
+it needs FUSE/SquashFS (missing on Ubuntu 24.04 unless you install `libfuse2`,
+hence the "environment" prompt) and its `chrome-sandbox` can never be the
+root-owned mode-4755 file Chromium wants — which is exactly what forced the
+manual `--no-sandbox`. A `.deb` installs to `/opt`, needs no FUSE, and lets the
+package set up the sandbox properly. So the `.deb` is the only thing published
+here. Need a portable single file? Build the AppImage from the same source (see
+*Building it yourself*); it already handles `--no-sandbox` in its `AppRun`.
 
 ---
 
@@ -116,7 +109,8 @@ Motion export still work.
 
 ### What this build changes vs upstream
 
-Built from tag **`open-design-v0.27.3`** (commit `2fadcd5`). Three source files
+Built from tag **`open-design-v0.27.3`** (commit `2fadcd5`). Four source files,
+across two patches,
 are patched — minimal, upstreamable, each carrying a `MODIFIED FILE` header as
 Apache-2.0 §4(b) requires.
 
